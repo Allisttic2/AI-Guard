@@ -1,0 +1,31 @@
+# systemd service: runs the MQTT subscriber on the server and starts it on boot.
+#
+# Install (on the server, from the repo folder):
+#   sudo cp deploy/ai-guard-subscriber.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now ai-guard-subscriber
+#
+# Check / logs:
+#   systemctl status ai-guard-subscriber
+#   journalctl -u ai-guard-subscriber -f
+#
+# User and paths assume the repo is cloned to /home/vasse/AI-Guard with a
+# virtual environment in .venv. Change them if that is different.
+
+[Unit]
+Description=AI-Guard MQTT subscriber (stores detections in SQLite)
+After=network-online.target mosquitto.service
+Wants=network-online.target mosquitto.service
+
+[Service]
+Type=simple
+User=vasse
+WorkingDirectory=/home/vasse/AI-Guard
+ExecStart=/home/vasse/AI-Guard/.venv/bin/python server/subscriber.py --host localhost
+Environment=PYTHONUNBUFFERED=1
+# If it crashes or the broker is not up yet, try again after 5 seconds.
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
