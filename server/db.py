@@ -95,6 +95,10 @@ class EventDatabase:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def event_count(self) -> int:
+        """Total number of stored events."""
+        return self.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+
     def counts_per_object(self) -> dict[str, int]:
         """How many times each object has appeared in total, for graphs."""
         rows = self.conn.execute(
