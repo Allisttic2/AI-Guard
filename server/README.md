@@ -3,12 +3,41 @@
 Runs on the server computer: receives MQTT messages from the Jetson, stores
 events in SQLite and serves the dashboard shown on the big screen.
 
-## Planned files
+## Files
+
+| File            | Status  | Purpose                                                       |
+|-----------------|---------|---------------------------------------------------------------|
+| `db.py`         | done    | `EventDatabase`: the only code that talks SQL                 |
+| `subscriber.py` | done    | Subscribes to `t4/detections` and `t4/status`, writes to DB   |
+| `test_*.py`     | done    | Unit tests, no broker needed                                  |
+
+## Running
+
+```
+pip install -r server/requirements.txt
+python server/subscriber.py                        # on the server
+python server/subscriber.py --host 100.111.64.81   # from a laptop, over Tailscale
+python -m unittest discover -s server -v           # run the tests
+```
+
+The database is created as `server/ai_guard.db` (not in git). Use `--db` to
+pick another file.
+
+## Database tables
+
+| Table           | Contents                                                  |
+|-----------------|-----------------------------------------------------------|
+| `events`        | Every detection event: object, event, confidence, timestamp (Jetson clock), received_at (server clock), device |
+| `latest_status` | One row per device with the newest counts (live counter) |
+| `settings`      | `alarm_enabled` (off by default)                          |
+
+Bad messages (not JSON, missing fields, unknown event) are logged as a
+warning and skipped. They never crash the subscriber.
+
+## Still planned
 
 | File            | Purpose                                                       |
 |-----------------|---------------------------------------------------------------|
-| `subscriber.py` | Subscribes to `t4/detections` and `t4/status`, writes to DB   |
-| `db.py`         | SQLite access (events table, clear history)                   |
 | `app.py`        | Flask app: `/dashboard`, `/admin`, `/api/...`                  |
 | `templates/`    | HTML for the dashboard and admin page                         |
 | `static/`       | CSS, JS (e.g. Chart.js for graphs)                            |
