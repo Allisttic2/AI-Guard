@@ -25,9 +25,9 @@ HELLO_PAGE = """<!doctype html>
   <style>
     body { margin: 0; min-height: 100vh; display: grid; place-items: center;
            background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; }
-    main { text-align: center; }
-    h1 { font-size: 4rem; margin: 0 0 .5rem; }
-    p { font-size: 1.5rem; color: #94a3b8; margin: .4rem 0; }
+    main { text-align: center; padding: 1rem; }
+    h1 { font-size: clamp(2rem, 6vw, 5rem); margin: 0 0 .5rem; }
+    p { font-size: clamp(1rem, 2.5vw, 2rem); color: #94a3b8; margin: .4rem 0; }
     .ok { color: #4ade80; }
   </style>
 </head>
