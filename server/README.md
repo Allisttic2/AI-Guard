@@ -9,6 +9,7 @@ events in SQLite and serves the dashboard shown on the big screen.
 |-----------------|---------|---------------------------------------------------------------|
 | `db.py`         | done    | `EventDatabase`: the only code that talks SQL                 |
 | `subscriber.py` | done    | Subscribes to `t4/detections` and `t4/status`, writes to DB   |
+| `app.py`        | done    | Flask app: Hello World, `/admin` and the JSON API (below)     |
 | `test_*.py`     | done    | Unit tests, no broker needed                                  |
 
 ## Running
@@ -34,11 +35,39 @@ pick another file.
 Bad messages (not JSON, missing fields, unknown event) are logged as a
 warning and skipped. They never crash the subscriber.
 
+## Web app routes
+
+| Method | Route          | What it does                                                     |
+|--------|----------------|------------------------------------------------------------------|
+| GET    | `/`            | Hello World page with the event count                            |
+| GET    | `/admin`       | Admin page: turn the alarm on/off, clear the history (Swedish UI)|
+| GET    | `/api/events`  | Newest events first, `?limit=` 1-500 (default 50)                |
+| GET    | `/api/status`  | `{"status": ..., "alarm_enabled": bool, "alert": bool}`          |
+| GET    | `/api/stats`   | Total events, counts per object, appearances per hour            |
+| POST   | `/api/alarm`   | Body `{"enabled": true}` or `{"enabled": false}`; else 400       |
+| POST   | `/api/clear`   | Deletes all events, returns `{"deleted": <rows>}`                |
+| GET    | `/health`      | `{"ok": true}`                                                   |
+
+`alert` is the warning system: it is `true` when the alarm is on **and** the
+latest status from the Jetson has `person` > 0. The admin page checks it every
+2 seconds and shows a red warning. Clearing the history only empties `events`;
+the live status and the alarm setting stay.
+
+There is no login: anyone who can reach port 5000 (the Tailscale network) can
+use `/admin`. Fine for the school demo, but don't open the port to the internet.
+
+Try it from a laptop:
+
+```
+curl http://100.111.64.81:5000/api/status
+curl -X POST -H "Content-Type: application/json" -d '{"enabled": true}' http://100.111.64.81:5000/api/alarm
+```
+
 ## Still planned
 
 | File            | Purpose                                                       |
 |-----------------|---------------------------------------------------------------|
-| `app.py`        | Flask app: `/dashboard`, `/admin`, `/api/...`                  |
+| `/dashboard`    | Presentation view for the big screen                          |
 | `templates/`    | HTML for the dashboard and admin page                         |
 | `static/`       | CSS, JS (e.g. Chart.js for graphs)                            |
 
