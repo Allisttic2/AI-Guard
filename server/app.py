@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import socket
 from datetime import datetime
+from pathlib import Path
 
-from flask import Flask, g, jsonify, render_template_string, request
+from flask import Flask, g, jsonify, render_template_string, request, send_from_directory
 
 from db import DEFAULT_DB_PATH, EventDatabase
 
@@ -220,6 +221,17 @@ def create_app(db_path: str | None = None) -> Flask:
     @app.get("/health")
     def health():
         return jsonify({"ok": True})
+
+    dashboard_dir = Path(__file__).resolve().parent.parent / "dashboard" / "dist"
+
+    @app.get("/dashboard")
+    @app.get("/dashboard/")
+    def dashboard():
+        return send_from_directory(dashboard_dir, "index.html")
+
+    @app.get("/dashboard/<path:filename>")
+    def dashboard_assets(filename: str):
+        return send_from_directory(dashboard_dir, filename)
 
     return app
 
