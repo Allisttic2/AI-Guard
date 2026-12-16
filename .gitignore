@@ -7,6 +7,8 @@ venv/
 
 # Local data
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 *.log
 
