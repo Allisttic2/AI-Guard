@@ -42,6 +42,104 @@ HELLO_PAGE = """<!doctype html>
 </html>
 """
 
+ADMIN_PAGE = """<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <title>AI-Guard Admin</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+           background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; }
+    main { text-align: center; padding: 1rem; max-width: 40rem; }
+    h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin: 0 0 1rem; }
+    p { font-size: clamp(1rem, 2vw, 1.5rem); color: #94a3b8; margin: .6rem 0; }
+    .on { color: #4ade80; }
+    .off { color: #f87171; }
+    button { font-size: 1.2rem; padding: .7rem 1.4rem; margin: .5rem; border: 0;
+             border-radius: .5rem; cursor: pointer; color: #0f172a; background: #e2e8f0; }
+    button.danger { background: #f87171; }
+    #alert { display: none; background: #dc2626; color: white; font-weight: bold;
+             padding: 1rem; border-radius: .5rem; font-size: 1.5rem; margin-bottom: 1rem; }
+    #message { min-height: 1.5em; }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="alert">VARNING: person upptäckt medan larmet är på!</div>
+    <h1>AI-Guard Admin</h1>
+    <p>Larmet är: <strong id="alarm-state" class="{{ 'on' if alarm_enabled else 'off' }}">{{ 'PÅ' if alarm_enabled else 'AV' }}</strong></p>
+    <button id="toggle">{{ 'Stäng av larmet' if alarm_enabled else 'Sätt på larmet' }}</button>
+    <p>Händelser i historiken: <strong id="event-count">{{ event_count }}</strong></p>
+    <button id="clear" class="danger">Rensa historik</button>
+    <p id="message"></p>
+  </main>
+  <script>
+    let alarmEnabled = {{ 'true' if alarm_enabled else 'false' }};
+
+    function showAlarm() {
+      const state = document.getElementById("alarm-state");
+      state.textContent = alarmEnabled ? "PÅ" : "AV";
+      state.className = alarmEnabled ? "on" : "off";
+      document.getElementById("toggle").textContent =
+        alarmEnabled ? "Stäng av larmet" : "Sätt på larmet";
+    }
+
+    async function post(url, body) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+      });
+      if (!response.ok) throw new Error("Servern svarade " + response.status);
+      return response.json();
+    }
+
+    document.getElementById("toggle").onclick = async () => {
+      try {
+        const data = await post("/api/alarm", { enabled: !alarmEnabled });
+        alarmEnabled = data.alarm_enabled;
+        showAlarm();
+        refresh();
+      } catch (err) {
+        document.getElementById("message").textContent = "Fel: " + err.message;
+      }
+    };
+
+    document.getElementById("clear").onclick = async () => {
+      if (!confirm("Vill du verkligen radera all historik? Det går inte att ångra.")) return;
+      try {
+        const data = await post("/api/clear");
+        document.getElementById("event-count").textContent = 0;
+        document.getElementById("message").textContent = data.deleted + " händelser raderades.";
+      } catch (err) {
+        document.getElementById("message").textContent = "Fel: " + err.message;
+      }
+    };
+
+    // The warning system: ask the server every 2 seconds if we should alert.
+    async function refresh() {
+      try {
+        const status = await (await fetch("/api/status")).json();
+        alarmEnabled = status.alarm_enabled;
+        showAlarm();
+        document.getElementById("alert").style.display = status.alert ? "block" : "none";
+        const stats = await (await fetch("/api/stats")).json();
+        document.getElementById("event-count").textContent = stats.total_events;
+      } catch (err) { /* server briefly away: try again next time */ }
+    }
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>
+"""
+
+
+def should_alert(alarm_enabled: bool, status: dict | None) -> bool:
+    """The warning rule: alarm is on AND the camera currently sees a person."""
+    if not alarm_enabled or status is None:
+        return False
+    return status.get("counts", {}).get("person", 0) > 0
+
 
 def create_app(db_path: str | None = None) -> Flask:
     app = Flask(__name__)
@@ -78,9 +176,12 @@ def create_app(db_path: str | None = None) -> Flask:
     @app.get("/api/status")
     def api_status():
         db = get_db()
+        status = db.latest_status()                # None until the Jetson has sent one
+        enabled = db.alarm_enabled()
         return jsonify({
-            "status": db.latest_status(),          # null until the Jetson has sent one
-            "alarm_enabled": db.alarm_enabled(),
+            "status": status,
+            "alarm_enabled": enabled,
+            "alert": should_alert(enabled, status),
         })
 
     @app.get("/api/stats")
@@ -91,6 +192,30 @@ def create_app(db_path: str | None = None) -> Flask:
             "counts_per_object": db.counts_per_object(),
             "appearances_per_hour": db.appearances_per_hour(),
         })
+
+    @app.get("/admin")
+    def admin():
+        db = get_db()
+        return render_template_string(
+            ADMIN_PAGE,
+            alarm_enabled=db.alarm_enabled(),
+            event_count=db.event_count(),
+        )
+
+    @app.post("/api/alarm")
+    def api_alarm():
+        data = request.get_json(silent=True)       # None if the body isn't JSON
+        enabled = data.get("enabled") if isinstance(data, dict) else None
+        # Only real JSON true/false: "yes", 1 or a missing value are mistakes.
+        if not isinstance(enabled, bool):
+            return jsonify({"error": 'send JSON {"enabled": true} or {"enabled": false}'}), 400
+        db = get_db()
+        db.set_alarm_enabled(enabled)
+        return jsonify({"alarm_enabled": db.alarm_enabled()})
+
+    @app.post("/api/clear")
+    def api_clear():
+        return jsonify({"deleted": get_db().clear_events()})
 
     @app.get("/health")
     def health():
