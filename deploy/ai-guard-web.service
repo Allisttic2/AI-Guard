@@ -1,0 +1,31 @@
+# systemd service: runs the Flask web app (server/app.py) on port 5000.
+#
+# Install (on the server, from the repo folder):
+#   sudo cp deploy/ai-guard-web.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now ai-guard-web
+#   sudo ufw allow 5000/tcp        # only if the firewall is on
+#
+# Check / logs:
+#   systemctl status ai-guard-web
+#   journalctl -u ai-guard-web -f
+#
+# waitress is a production web server for Python; Flask's own server is only
+# meant for development.
+
+[Unit]
+Description=AI-Guard web app (Hello World, API, later dashboard)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vasse
+WorkingDirectory=/home/vasse/AI-Guard/server
+ExecStart=/home/vasse/AI-Guard/.venv/bin/waitress-serve --listen=0.0.0.0:5000 --call app:create_app
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
