@@ -1,0 +1,9 @@
+# Runtime dependencies for the Jetson side (jetson/).
+#
+# numpy, OpenCV (cv2) and TensorRT come from the JetPack system packages, so
+# create the virtualenv with:  python3 -m venv --system-site-packages .venv
+# (If ensurepip is missing: --without-pip + get-pip.py, as build_engine.sh does.)
+#
+# torch and ultralytics are export-time only; build_engine.sh installs them
+# in a throwaway venv. They are not needed at runtime.
+paho-mqtt>=1.6

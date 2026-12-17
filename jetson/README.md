@@ -4,15 +4,46 @@ Runs on the Jetson Orin Nano: reads the camera, detects objects, shows the
 analysis view (live feed with bounding boxes) and publishes metadata to the
 server over MQTT.
 
-## Planned files
+## Files
 
-| File           | Purpose                                                         |
-|----------------|-----------------------------------------------------------------|
-| `camera.py`    | Camera source (USB/CSI camera, or a video file for demos)       |
-| `detector.py`  | `Detector` base class + `YoloDetector` (TensorRT engine)        |
-| `tracker.py`   | Turns per-frame detections into appeared/disappeared events     |
-| `publisher.py` | MQTT publisher following `shared/message_schema.md`             |
-| `main.py`      | Wires it all together and draws the analysis view               |
+| File              | Status | Purpose                                                      |
+|-------------------|--------|--------------------------------------------------------------|
+| `camera.py`       | done   | Camera source (USB/CSI camera, or a video file for demos)    |
+| `detector.py`     | done   | `Detector` base class + `YoloDetector` (TensorRT engine)     |
+| `tracker.py`      | done   | Turns per-frame detections into appeared/disappeared events  |
+| `publisher.py`    | done   | MQTT publisher following `shared/message_schema.md`          |
+| `main.py`         | done   | Wires it all together and draws the analysis view            |
+| `build_engine.sh` | done   | Downloads YOLO, exports ONNX, compiles the TensorRT engine   |
+| `test_*.py`       | done   | Unit tests; no camera, broker or model needed                |
+
+## Setup (on the Jetson)
+
+```
+python3 -m venv --system-site-packages .venv
+.venv/bin/python -m pip install -r jetson/requirements.txt
+jetson/build_engine.sh
+```
+
+numpy, OpenCV and TensorRT come from JetPack, so only paho-mqtt is installed
+on top. If `ensurepip` is missing, create the venv with `--without-pip` and
+bootstrap pip with get-pip.py (build_engine.sh does this automatically).
+The engine is compiled once into `models/` and stays out of git.
+
+## Running
+
+```
+.venv/bin/python jetson/main.py                       # USB camera, broker on the server (default)
+.venv/bin/python jetson/main.py --csi                 # CSI ribbon camera
+.venv/bin/python jetson/main.py --video demo.mp4      # video file fallback
+.venv/bin/python jetson/main.py --dry-run --no-view   # print messages, no broker
+.venv/bin/python -m unittest discover -s jetson -v    # unit tests, from the repo root
+```
+
+Defaults: broker `100.111.64.81:1883` (the team server over Tailscale),
+device name `jetson-1`, classes person / cell phone / backpack. Override with
+`--host`, `--device` and `--classes`. The analysis view opens on the Jetson's
+own monitor; with no display it keeps running headless (`--save-frames DIR`
+writes annotated JPEGs so the output can be inspected).
 
 ## Rules
 
