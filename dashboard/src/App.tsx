@@ -18,7 +18,7 @@ const paths = {
   chart: 'M3 3v18h18 M8 15v-3 M13 15V8 M18 15V5',
   warning: 'm12 3 10 17H2L12 3Z M12 9v4 M12 16h.01',
   pulse: 'M2 12h5l3-7 4 14 3-7h5',
-  thumb: 'M7 10H4v10h3z M7 11l4-7a2 2 0 0 1 3 2l-1 4h5a2 2 0 0 1 2 2l-1 6a2 2 0 0 1-2 2h-6l-4-1',
+  phone: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M11 18h2',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 6v6l4 2',
   list: 'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
   settings: 'M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4',
@@ -34,9 +34,9 @@ function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: number }) 
 const hour = 3_600_000
 const clock = new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit' })
 const defaultAreas = ['Huvudentré', 'Sidoentré', 'Reception']
-const kinds = ['Person', 'Gest', 'Objekt'] as const
+const kinds = ['Person', 'Objekt'] as const
 type Status = 'Matchad' | 'Granska' | 'Granskad' | 'Registrerad'
-type Event = { id: number; at: number; title: string; kind: typeof kinds[number]; area: string; status: Status }
+type Event = { id: number; at: number; title: string; kind: typeof kinds[number]; area: string; object?: string; status: Status }
 
 type ServerEvent = {
   id?: number
@@ -80,25 +80,25 @@ function mapServerEvent(raw: ServerEvent, index: number): Event {
   const rawLabel = raw.object ?? raw.label ?? 'Okänd'
   const normalized = rawLabel.toLowerCase()
   const isPerson = normalized.includes('person') && !normalized.includes('ej') && !normalized.includes('non')
-  const isGesture = normalized.includes('gest') || normalized.includes('tummen') || normalized.includes('thumb') || normalized.includes('finger')
   const action = raw.event ? ` · ${raw.event}` : ''
   const confText = typeof raw.confidence === 'number' ? ` (${Math.round(raw.confidence * 100)}%)` : ''
-  const baseTitle = isPerson ? 'Person' : isGesture ? 'Gest' : rawLabel
+  const baseTitle = isPerson ? 'Person' : rawLabel
 
   return {
     id: raw.id ?? index,
     at: parseTimestamp(raw.received_at ?? raw.timestamp ?? raw.ts),
     title: `${baseTitle}${action}${confText}`,
-    kind: isPerson ? 'Person' : isGesture ? 'Gest' : 'Objekt',
+    kind: isPerson ? 'Person' : 'Objekt',
     area: raw.device || 'Huvudentré',
-    status: isPerson ? 'Matchad' : isGesture ? 'Registrerad' : 'Granska',
+    object: rawLabel,
+    status: isPerson ? 'Matchad' : 'Granska',
   }
 }
 
 const scenarios = [
   { label: 'Känd person', title: 'Känd person registrerad', kind: 'Person', status: 'Matchad', icon: 'face' },
+  { label: 'Mobil', title: 'Mobil upptäckt', kind: 'Objekt', status: 'Granska', icon: 'phone' },
   { label: 'Ej person', title: 'Ryggsäck i passage', kind: 'Objekt', status: 'Granska', icon: 'warning' },
-  { label: 'Tummen upp', title: 'Tummen upp', kind: 'Gest', status: 'Registrerad', icon: 'thumb' },
 ] as const
 
 function StatusLabel({ status, dark }: { status: Status; dark: boolean }) {
@@ -217,7 +217,7 @@ function JetsonFeed({ url }: { url: string }) {
 
 const detections = [
   { label: 'Känd person', detail: 'Person · exempeldetektion', box: [37, 48, 125, 175], color: '#6ee7b7' },
-  { label: 'Tummen upp', detail: 'Gest · exempeldetektion', box: [187, 83, 92, 106], color: '#a3e635' },
+  { label: 'Mobil', detail: 'Objekt · exempeldetektion', box: [187, 83, 92, 106], color: '#a3e635' },
   { label: 'Ej person', detail: 'Objekt · ryggsäck', box: [303, 146, 66, 71], color: '#fcd34d' },
 ] as const
 
@@ -230,13 +230,13 @@ function DetectionExample({ onSimulate, canSimulate, announcement }: { onSimulat
       <button type="button" aria-pressed={boxes} onClick={() => setBoxes(value => !value)} className="min-h-11 cursor-pointer rounded-lg border border-slate-600 px-3 text-sm font-semibold text-slate-100 hover:bg-slate-800">Visa rutor<span aria-hidden="true">: {boxes ? 'på' : 'av'}</span></button>
     </div>
     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.55fr)]">
-      <svg role="img" aria-label="Illustrerad entré med exempel på en person, en hand som gör tummen upp och en ryggsäck." viewBox="0 0 420 240" className="block h-full min-h-48 w-full bg-[#0b2117]">
+      <svg role="img" aria-label="Illustrerad entré med exempel på en person, en mobil och en ryggsäck." viewBox="0 0 420 240" className="block h-full min-h-48 w-full bg-[#0b2117]">
         <defs><pattern id="floor-lines" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" fill="none" stroke="#254637" strokeWidth="0.7" /></pattern></defs>
         <path d="M0 0h420v240H0z" fill="#132f23" /><path d="M0 167h420v73H0z" fill="url(#floor-lines)" />
         <path d="M28 168V27h144v141 M33 33h133v134H33z M100 33v134 M287 37h98v129h-98z M335 37v129 M287 102h98" fill="none" stroke="#365a47" strokeWidth="3" />
         <path d="M0 167h420" stroke="#365a47" /><ellipse cx="100" cy="218" rx="49" ry="7" fill="#10261c" />
         <circle cx="100" cy="82" r="18" fill="#698e78" /><path d="M80 111q20-12 40 0l12 43-14 4-7-20v30l7 44h-17l-4-32-5 32H76l7-45v-27l-8 19-14-5z" fill="#547664" />
-        <path d="M208 137h11v33h-11z M225 138l16-17 4-19q8-5 9 5l-1 18h10q6 1 5 8l-6 26q-2 9-11 9h-26z" fill="#6d9178" />
+        <path d="M211 96h42a6 6 0 0 1 6 6v74a6 6 0 0 1-6 6h-42a6 6 0 0 1-6-6v-74a6 6 0 0 1 6-6z" fill="#6d9178" /><path d="M212 110h40v50h-40z" fill="#547664" /><circle cx="232" cy="171" r="3.5" fill="#547664" />
         <path d="M324 176v-5a10 10 0 0 1 20 0v5 M311 190q1-16 22-16h4q17 0 19 16l2 17h-47z" fill="#607b67" stroke="#7a9581" strokeWidth="2" />
         {boxes && detections.map(({ label, box: [x, y, width, height], color }, index) => <g key={label} opacity={selected === null || selected === index ? 1 : 0.42}>
           <rect x={x} y={y} width={width} height={height} rx="3" fill="none" stroke={color} strokeWidth={selected === index ? 2.5 : 1.5} />
@@ -252,7 +252,7 @@ function DetectionExample({ onSimulate, canSimulate, announcement }: { onSimulat
             <span><strong className="block">{item.label}</strong><span className="text-slate-400">{item.detail}</span></span>
           </button>)}
         </div>
-        {selected !== null && <button type="button" disabled={!canSimulate} onClick={() => onSimulate(scenarios[selected === 1 ? 2 : selected === 2 ? 1 : 0])} className="mt-3 min-h-11 cursor-pointer rounded-lg bg-emerald-300 px-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-200 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-300">Logga vald testhändelse</button>}
+        {selected !== null && <button type="button" disabled={!canSimulate} onClick={() => onSimulate(scenarios[selected])} className="mt-3 min-h-11 cursor-pointer rounded-lg bg-emerald-300 px-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-200 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-300">Logga vald testhändelse</button>}
         <p role="status" className="mt-2 text-sm text-slate-300">{!canSimulate ? 'Kameran är avstängd i Adminläge. Exempelbilden går fortfarande att granska.' : announcement || 'Rutorna hör till exempelbilden, inte webbkameran.'}</p>
       </div>
     </div>
@@ -545,12 +545,12 @@ export default function App() {
   const metrics: { label: string; value: string | number; hint: string; icon: keyof typeof paths }[] = presentation ? [
     { label: 'Personer i rummet', value: countInRoom, hint: 'Live-räknare från Jetson', icon: 'pulse' },
     { label: 'Personhändelser', value: recent.filter(event => event.kind === 'Person').length, hint: 'Registrerade detektioner · 24 h', icon: 'face' },
-    { label: 'Gester', value: recent.filter(event => event.kind === 'Gest').length, hint: 'Registrerade gester · 24 h', icon: 'thumb' },
+    { label: 'Mobiler', value: recent.filter(event => (event.object ?? '').toLowerCase().includes('phone')).length, hint: 'Registrerade detektioner · 24 h', icon: 'phone' },
     { label: 'Objekthändelser', value: recent.filter(event => event.kind === 'Objekt').length, hint: 'Ej person · 24 h', icon: 'warning' },
   ] : [
     { label: 'Händelser', value: filtered.length, hint: 'Inom valt urval', icon: 'pulse' },
     { label: 'Personhändelser', value: filtered.filter(event => event.kind === 'Person').length, hint: 'Inom valt urval', icon: 'face' },
-    { label: 'Gester', value: filtered.filter(event => event.kind === 'Gest').length, hint: 'Inom valt urval', icon: 'thumb' },
+    { label: 'Mobiler', value: filtered.filter(event => (event.object ?? '').toLowerCase().includes('phone')).length, hint: 'Inom valt urval', icon: 'phone' },
   ]
 
   const showObjectWarning = !serverAlert && active.length > 0 && (!presentation || alarmOn)
