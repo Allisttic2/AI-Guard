@@ -110,19 +110,20 @@ function StatusLabel({ status, dark }: { status: Status; dark: boolean }) {
   return <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ${color}`}><span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{status}</span>
 }
 
-function Chart({ events, now, span, dark }: { events: Event[]; now: number; span: number; dark: boolean }) {
+function Chart({ events, now, span }: { events: Event[]; now: number; span: number }) {
   const step = span / 12
   const buckets = Array.from({ length: 12 }, (_, index) => events.filter(event => {
     const age = (now - event.at) / hour
     return age >= span - (index + 1) * step && age < span - index * step
   }).length)
   const max = Math.max(4, Math.ceil(Math.max(...buckets) / 4) * 4)
-  const line = dark ? 'border-slate-700/80' : 'border-slate-200'
+  // The whole app is dark green now, so the grid lines keep the dark variant.
+  const line = 'border-slate-700/80'
   return <figure className="mt-6" aria-label={`Stapeldiagram. Antal händelser per ${step === 1 ? 'timme' : `${step} timmar`}, från äldst till nyast: ${buckets.join(', ')}.`}>
     <div aria-hidden="true" className="relative grid h-36 grid-rows-4 sm:h-44">
       {[max, max * .75, max / 2, max / 4].map(value => <div key={value} className="flex items-start gap-2"><span className="relative -top-2 w-5 text-right text-xs tabular-nums">{value}</span><div className={`mt-px flex-1 border-t ${line}`} /></div>)}
       <div className={`absolute inset-y-0 right-0 left-7 grid grid-cols-12 items-end gap-1.5 border-b px-1 sm:gap-3 ${line}`}>
-        {buckets.map((value, index) => <div key={index} className={`mx-auto w-full max-w-9 rounded-t-[4px] ${dark ? 'bg-linear-to-t from-emerald-700 to-emerald-300' : 'bg-linear-to-t from-emerald-800 to-emerald-500'}`} style={{ height: `${value / max * 100}%` }} />)}
+        {buckets.map((value, index) => <div key={index} className="mx-auto w-full max-w-9 rounded-t-[4px] bg-linear-to-t from-emerald-700 to-emerald-300" style={{ height: `${value / max * 100}%` }} />)}
       </div>
       <span className="absolute top-full -mt-2 w-5 text-right text-xs tabular-nums">0</span>
     </div>
@@ -223,10 +224,10 @@ const detections = [
 function DetectionExample({ onSimulate, canSimulate, announcement }: { onSimulate: (scenario: typeof scenarios[number]) => void; canSimulate: boolean; announcement: string }) {
   const [selected, setSelected] = useState<number | null>(null)
   const [boxes, setBoxes] = useState(true)
-  return <section aria-labelledby="example-heading" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 sm:px-5">
-      <div><p className="text-xs font-bold tracking-wider text-emerald-800 uppercase">Testläge · Exempelbild</p><h2 id="example-heading" className="mt-1 text-xl font-bold">Detektionsrutor</h2></div>
-      <button type="button" aria-pressed={boxes} onClick={() => setBoxes(value => !value)} className="min-h-11 cursor-pointer rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-emerald-50">Visa rutor<span aria-hidden="true">: {boxes ? 'på' : 'av'}</span></button>
+  return <section aria-labelledby="example-heading" className="overflow-hidden rounded-xl border border-slate-700/80 bg-[#132c21]">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/80 p-4 sm:px-5">
+      <div><p className="text-xs font-bold tracking-wider text-emerald-300 uppercase">Testläge · Exempelbild</p><h2 id="example-heading" className="mt-1 text-xl font-bold">Detektionsrutor</h2></div>
+      <button type="button" aria-pressed={boxes} onClick={() => setBoxes(value => !value)} className="min-h-11 cursor-pointer rounded-lg border border-slate-600 px-3 text-sm font-semibold text-slate-100 hover:bg-slate-800">Visa rutor<span aria-hidden="true">: {boxes ? 'på' : 'av'}</span></button>
     </div>
     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.55fr)]">
       <svg role="img" aria-label="Illustrerad entré med exempel på en person, en hand som gör tummen upp och en ryggsäck." viewBox="0 0 420 240" className="block h-full min-h-48 w-full bg-[#0b2117]">
@@ -246,13 +247,13 @@ function DetectionExample({ onSimulate, canSimulate, announcement }: { onSimulat
       <div className="p-4 sm:p-5">
         <h3 className="text-sm font-bold">Tre exempelklasser</h3>
         <div className="mt-2 space-y-2">
-          {detections.map((item, index) => <button key={item.label} type="button" aria-pressed={selected === index} onClick={() => { setSelected(selected === index ? null : index); setBoxes(true) }} className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-1.5 text-left text-sm ${selected === index ? 'border-emerald-700 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+          {detections.map((item, index) => <button key={item.label} type="button" aria-pressed={selected === index} onClick={() => { setSelected(selected === index ? null : index); setBoxes(true) }} className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-1.5 text-left text-sm ${selected === index ? 'border-emerald-400 bg-emerald-900/40' : 'border-slate-600 hover:bg-slate-800'}`}>
             <span className="size-3 shrink-0 rounded-sm border border-slate-600" aria-hidden="true" style={{ backgroundColor: item.color }} />
-            <span><strong className="block">{item.label}</strong><span className="text-slate-600">{item.detail}</span></span>
+            <span><strong className="block">{item.label}</strong><span className="text-slate-400">{item.detail}</span></span>
           </button>)}
         </div>
-        {selected !== null && <button type="button" disabled={!canSimulate} onClick={() => onSimulate(scenarios[selected === 1 ? 2 : selected === 2 ? 1 : 0])} className="mt-3 min-h-11 cursor-pointer rounded-lg bg-emerald-800 px-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-600">Logga vald testhändelse</button>}
-        <p role="status" className="mt-2 text-sm text-slate-700">{!canSimulate ? 'Kameran är avstängd i Adminläge. Exempelbilden går fortfarande att granska.' : announcement || 'Rutorna hör till exempelbilden, inte webbkameran.'}</p>
+        {selected !== null && <button type="button" disabled={!canSimulate} onClick={() => onSimulate(scenarios[selected === 1 ? 2 : selected === 2 ? 1 : 0])} className="mt-3 min-h-11 cursor-pointer rounded-lg bg-emerald-300 px-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-200 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-300">Logga vald testhändelse</button>}
+        <p role="status" className="mt-2 text-sm text-slate-300">{!canSimulate ? 'Kameran är avstängd i Adminläge. Exempelbilden går fortfarande att granska.' : announcement || 'Rutorna hör till exempelbilden, inte webbkameran.'}</p>
       </div>
     </div>
   </section>
@@ -264,70 +265,70 @@ function AdminPanel({ cameraOn, camera, devices, deviceId, onDevice, jetsonUrl, 
   const [cleared, setCleared] = useState(false)
   return <div className="space-y-5">
     <div>
-      <p className="mb-2 text-sm font-bold tracking-[0.16em] text-emerald-800 uppercase">03 / Administration</p>
+      <p className="mb-2 text-sm font-bold tracking-[0.16em] text-emerald-300 uppercase">03 / Administration</p>
       <h1 className="text-[clamp(1.9rem,4vw,3.5rem)] leading-tight font-bold tracking-[-0.045em]">Adminläge</h1>
-      <p className="mt-2 text-base text-slate-600">Hantera kameran, larmet och serverns händelselogg.</p>
+      <p className="mt-2 text-base text-slate-400">Hantera kameran, larmet och serverns händelselogg.</p>
     </div>
 
     <div className="grid gap-4 lg:grid-cols-2">
-      <section className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="camera-heading">
-        <span className="mb-4 grid size-10 place-items-center rounded-lg bg-emerald-100 text-emerald-800"><Icon name="camera" /></span>
+      <section className="flex flex-col rounded-xl border border-slate-700/80 bg-[#132c21] p-5 sm:p-6" aria-labelledby="camera-heading">
+        <span className="mb-4 grid size-10 place-items-center rounded-lg bg-emerald-400/15 text-emerald-200"><Icon name="camera" /></span>
         <h2 id="camera-heading" className="text-xl font-bold tracking-tight">Kamera</h2>
-        <p className="mt-2 mb-5 text-sm leading-relaxed text-slate-600">När du stänger av kameran stoppas livebilden och inga nya testhändelser kan läggas till. Befintlig logg ligger kvar.</p>
+        <p className="mt-2 mb-5 text-sm leading-relaxed text-slate-400">När du stänger av kameran stoppas livebilden och inga nya testhändelser kan läggas till. Befintlig logg ligger kvar.</p>
         <label className="mb-4 grid gap-1 text-sm font-semibold">Videokälla
-          <select value={deviceId} disabled={camera.pending} onChange={event => onDevice(event.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium">
+          <select value={deviceId} disabled={camera.pending} onChange={event => onDevice(event.target.value)} className="min-h-11 w-full rounded-lg border border-slate-600 bg-[#0d241a] px-3 text-sm font-medium text-slate-100">
             <option value="">Webbläsarens standardkamera</option>
             {deviceId && !devices.some(device => device.deviceId === deviceId) && <option value={deviceId}>Vald kamera (inte tillgänglig)</option>}
             {devices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Kamera ${index + 1}`}</option>)}
           </select>
-          <span className="font-normal text-slate-600">Tillåt kameraåtkomst för att se tillgängliga kameror. Om livebilden är igång byts källan direkt.</span>
+          <span className="font-normal text-slate-400">Tillåt kameraåtkomst för att se tillgängliga kameror. Om livebilden är igång byts källan direkt.</span>
         </label>
         <label className="mb-4 grid gap-1 text-sm font-semibold">Jetson-ströme (MJPEG)
-          <input type="url" value={jetsonUrl} onChange={event => onJetsonUrl(event.target.value)} placeholder={DEFAULT_JETSON_STREAM} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium" />
-          <span className="font-normal text-slate-600">Adressen till Jetsonens flöde, t.ex. http://nano-desktop:8080/stream. Sparas i den här webbläsaren.</span>
+          <input type="url" value={jetsonUrl} onChange={event => onJetsonUrl(event.target.value)} placeholder={DEFAULT_JETSON_STREAM} className="min-h-11 w-full rounded-lg border border-slate-600 bg-[#0d241a] px-3 text-sm font-medium text-slate-100" />
+          <span className="font-normal text-slate-400">Adressen till Jetsonens flöde, t.ex. http://nano-desktop:8080/stream. Sparas i den här webbläsaren.</span>
         </label>
-        {camera.error && <p role="alert" className="mb-4 text-sm font-medium text-amber-900">{camera.error}</p>}
+        {camera.error && <p role="alert" className="mb-4 text-sm font-medium text-amber-200">{camera.error}</p>}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-          <span role="status" className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-sm font-semibold ${camera.stream && !camera.interrupted ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-800'}`}><span aria-hidden="true" className="size-2 rounded-full bg-current" />{camera.error ? 'Kamerafel' : camera.pending ? 'Ansluter' : camera.interrupted ? 'Bild avbruten' : camera.stream ? 'Livebild på' : cameraOn ? 'Redo för livebild' : 'Kamera avstängd'}</span>
+          <span role="status" className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-sm font-semibold ${camera.stream && !camera.interrupted ? 'bg-emerald-400/15 text-emerald-200' : 'bg-slate-800 text-slate-200'}`}><span aria-hidden="true" className="size-2 rounded-full bg-current" />{camera.error ? 'Kamerafel' : camera.pending ? 'Ansluter' : camera.interrupted ? 'Bild avbruten' : camera.stream ? 'Livebild på' : cameraOn ? 'Redo för livebild' : 'Kamera avstängd'}</span>
           <div className="flex flex-wrap gap-2">
-            {cameraOn && !camera.stream && !camera.pending && <button type="button" onClick={onStart} className="min-h-11 cursor-pointer rounded-lg border border-emerald-700 px-4 text-sm font-semibold text-emerald-900 hover:bg-emerald-50">Starta livebild</button>}
-            <button type="button" onClick={onToggle} className="min-h-11 cursor-pointer rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700">{cameraOn ? 'Stäng av kameran' : 'Slå på kameran'}</button>
+            {cameraOn && !camera.stream && !camera.pending && <button type="button" onClick={onStart} className="min-h-11 cursor-pointer rounded-lg border border-emerald-500 px-4 text-sm font-semibold text-emerald-200 hover:bg-slate-800">Starta livebild</button>}
+            <button type="button" onClick={onToggle} className="min-h-11 cursor-pointer rounded-lg bg-emerald-300 px-4 text-sm font-semibold text-emerald-950 hover:bg-emerald-200">{cameraOn ? 'Stäng av kameran' : 'Slå på kameran'}</button>
           </div>
         </div>
       </section>
 
-      <section className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="log-heading">
-        <span className="mb-4 grid size-10 place-items-center rounded-lg bg-red-50 text-red-800"><Icon name="trash" /></span>
+      <section className="flex flex-col rounded-xl border border-slate-700/80 bg-[#132c21] p-5 sm:p-6" aria-labelledby="log-heading">
+        <span className="mb-4 grid size-10 place-items-center rounded-lg bg-red-500/15 text-red-300"><Icon name="trash" /></span>
         <h2 id="log-heading" tabIndex={-1} ref={logHeading} className="text-xl font-bold tracking-tight">Händelselogg</h2>
-        <p className="mt-2 mb-5 text-sm leading-relaxed text-slate-600">Rensar alla sparade händelser i serverns databas. Live-räknaren och larminställningen ligger kvar.</p>
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-          <span role="status" className="text-sm font-semibold text-slate-700">{cleared && total === 0 ? 'Loggen har rensats.' : `${total} ${total === 1 ? 'händelse' : 'händelser'} i loggen`}</span>
-          <button type="button" disabled={!total} onClick={() => dialog.current?.showModal()} className="min-h-11 cursor-pointer rounded-lg border border-red-300 px-4 text-sm font-semibold text-red-800 hover:bg-red-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-600">Rensa alla loggar</button>
+        <p className="mt-2 mb-5 text-sm leading-relaxed text-slate-400">Rensar alla sparade händelser i serverns databas. Live-räknaren och larminställningen ligger kvar.</p>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-slate-700/80 pt-4">
+          <span role="status" className="text-sm font-semibold text-slate-300">{cleared && total === 0 ? 'Loggen har rensats.' : `${total} ${total === 1 ? 'händelse' : 'händelser'} i loggen`}</span>
+          <button type="button" disabled={!total} onClick={() => dialog.current?.showModal()} className="min-h-11 cursor-pointer rounded-lg border border-red-500/60 px-4 text-sm font-semibold text-red-300 hover:bg-red-950/40 disabled:cursor-not-allowed disabled:border-slate-700 disabled:text-slate-500">Rensa alla loggar</button>
         </div>
       </section>
     </div>
 
-    <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="alarm-heading">
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-700/80 bg-[#132c21] p-5 sm:p-6" aria-labelledby="alarm-heading">
       <div><h2 id="alarm-heading" className="text-xl font-bold tracking-tight">Larm på storskärmen</h2>
-        <p className="mt-1 text-sm text-slate-600">Synkad med servern. När larmet är på utlöses en röd varning så fort en person finns i rummet.</p></div>
-      <button type="button" role="switch" aria-checked={alarmOn} aria-label="Larm på storskärmen" onClick={onAlarm} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-emerald-50">
+        <p className="mt-1 text-sm text-slate-400">Synkad med servern. När larmet är på utlöses en röd varning så fort en person finns i rummet.</p></div>
+      <button type="button" role="switch" aria-checked={alarmOn} aria-label="Larm på storskärmen" onClick={onAlarm} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-600 px-3 text-sm font-semibold hover:bg-slate-800">
         <span aria-hidden="true" className={`flex h-5 w-9 items-center rounded-full p-0.5 ${alarmOn ? 'justify-end bg-emerald-700' : 'justify-start bg-slate-600'}`}><span className="size-4 rounded-full bg-white" /></span>Larm: {alarmOn ? 'på' : 'av'}
       </button>
     </section>
 
-    <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="source-heading">
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-700/80 bg-[#132c21] p-5 sm:p-6" aria-labelledby="source-heading">
       <div><h2 id="source-heading" className="text-xl font-bold tracking-tight">Händelsevisning</h2>
-        <p className="mt-1 text-sm text-slate-600">Styr om händelselogg, grafer och räkneverk ska visas i gränssnittet.</p></div>
-      <button type="button" role="switch" aria-checked={demo} aria-label="Visa händelser" onClick={onDemo} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-emerald-50">
+        <p className="mt-1 text-sm text-slate-400">Styr om händelselogg, grafer och räkneverk ska visas i gränssnittet.</p></div>
+      <button type="button" role="switch" aria-checked={demo} aria-label="Visa händelser" onClick={onDemo} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-600 px-3 text-sm font-semibold hover:bg-slate-800">
         <span aria-hidden="true" className={`flex h-5 w-9 items-center rounded-full p-0.5 ${demo ? 'justify-end bg-emerald-700' : 'justify-start bg-slate-600'}`}><span className="size-4 rounded-full bg-white" /></span>Aktiv: {demo ? 'på' : 'av'}
       </button>
     </section>
 
-    <dialog ref={dialog} aria-labelledby="clear-title" aria-describedby="clear-description" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-5 text-slate-950 shadow-xl backdrop:bg-slate-950/60 sm:p-6">
+    <dialog ref={dialog} aria-labelledby="clear-title" aria-describedby="clear-description" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-700/80 bg-[#132c21] p-5 text-slate-50 shadow-xl backdrop:bg-slate-950/60 sm:p-6">
       <h2 id="clear-title" className="text-xl font-bold">Rensa alla loggar?</h2>
-      <p id="clear-description" className="mt-2 text-sm leading-relaxed text-slate-600">Det här tar bort {total === 1 ? '1 händelse' : `alla ${total} händelser`} från serverns databas. Åtgärden går inte att ångra.</p>
+      <p id="clear-description" className="mt-2 text-sm leading-relaxed text-slate-400">Det här tar bort {total === 1 ? '1 händelse' : `alla ${total} händelser`} från serverns databas. Åtgärden går inte att ångra.</p>
       <form method="dialog" className="mt-5 flex flex-wrap justify-end gap-2">
-        <button autoFocus className="min-h-11 cursor-pointer rounded-lg border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-50">Avbryt</button>
+        <button autoFocus className="min-h-11 cursor-pointer rounded-lg border border-slate-600 px-4 text-sm font-semibold hover:bg-slate-800">Avbryt</button>
         <button type="button" onClick={() => {
           dialog.current?.close()
           onClear()
@@ -428,7 +429,9 @@ export default function App() {
     }
   }
 
-  const dark = view === 'presentation'
+  // The whole app is dark green; `presentation` only drives layout differences
+  // (metric count, list vs table, chart window) between the views.
+  const presentation = view === 'presentation'
   const [started] = useState(Date.now)
   const [minute, setMinute] = useState(started)
   useEffect(() => {
@@ -526,7 +529,7 @@ export default function App() {
   const active = events.filter(event => event.status === 'Granska')
   const areaOptions = Array.from(new Set([...defaultAreas, ...events.map(event => event.area)]))
   const filtered = recent.filter(event => (now - event.at) / hour < span && (!kind || event.kind === kind) && (!area || event.area === area) && (!activeOnly || event.status === 'Granska'))
-  const visible = dark ? recent : filtered
+  const visible = presentation ? recent : filtered
 
   function simulate(scenario: typeof scenarios[number]) {
     if (!cameraOn || !demo) return
@@ -535,11 +538,11 @@ export default function App() {
     setAnnouncement(`${scenario.title} har lagts till lokalt i vyn.`)
   }
 
-  const panel = dark ? 'border-slate-700/80 bg-[#132c21]' : 'border-slate-200 bg-white'
-  const muted = dark ? 'text-slate-300' : 'text-slate-600'
-  const divider = dark ? 'divide-slate-700/80' : 'divide-slate-200'
-  const control = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900'
-  const metrics: { label: string; value: string | number; hint: string; icon: keyof typeof paths }[] = dark ? [
+  const panel = 'border-slate-700/80 bg-[#132c21]'
+  const muted = 'text-slate-300'
+  const divider = 'divide-slate-700/80'
+  const control = 'min-h-11 w-full rounded-lg border border-slate-600 bg-[#0d241a] px-3 text-sm font-medium text-slate-100'
+  const metrics: { label: string; value: string | number; hint: string; icon: keyof typeof paths }[] = presentation ? [
     { label: 'Personer i rummet', value: countInRoom, hint: 'Live-räknare från Jetson', icon: 'pulse' },
     { label: 'Personhändelser', value: recent.filter(event => event.kind === 'Person').length, hint: 'Registrerade detektioner · 24 h', icon: 'face' },
     { label: 'Gester', value: recent.filter(event => event.kind === 'Gest').length, hint: 'Registrerade gester · 24 h', icon: 'thumb' },
@@ -550,18 +553,18 @@ export default function App() {
     { label: 'Gester', value: filtered.filter(event => event.kind === 'Gest').length, hint: 'Inom valt urval', icon: 'thumb' },
   ]
 
-  const showObjectWarning = !serverAlert && active.length > 0 && (!dark || alarmOn)
+  const showObjectWarning = !serverAlert && active.length > 0 && (!presentation || alarmOn)
 
-  return <div className={`min-h-dvh ${dark ? 'bg-[#091e15] text-slate-50' : 'bg-slate-50 text-slate-950'}`}>
-    <header className={`border-b ${dark ? 'border-slate-800 bg-[#10261c]' : 'border-slate-200 bg-white'}`}>
+  return <div className="min-h-dvh bg-[#091e15] text-slate-50">
+    <header className="border-b border-slate-800 bg-[#10261c]">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-8 lg:px-10">
         <div className="flex items-center gap-3">
-          <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${dark ? 'bg-emerald-400/15 text-emerald-200' : 'bg-emerald-100 text-emerald-800'}`}><Icon name="face" /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-400/15 text-emerald-200"><Icon name="face" /></span>
           <div><div className="font-bold tracking-tight">T4 Övervakning</div><div className={`text-sm ${muted}`}>{connected ? 'Ansluten till server · Live-data' : 'Väntar på serveranslutning...'}</div></div>
         </div>
-        <nav aria-label="Välj vy" className={`flex max-w-full flex-wrap gap-1 rounded-xl border p-1 ${dark ? 'border-slate-700/80 bg-[#091e15]' : 'border-slate-200 bg-slate-100'}`}>
+        <nav aria-label="Välj vy" className="flex max-w-full flex-wrap gap-1 rounded-xl border border-slate-700/80 bg-[#091e15] p-1">
           {([{ value: 'presentation', label: 'Presentationsvy', icon: 'screen' }, { value: 'analysis', label: 'Analysvy', icon: 'chart' }, { value: 'admin', label: 'Adminläge', icon: 'settings' }] as const).map(item =>
-            <button key={item.value} type="button" aria-pressed={view === item.value} onClick={() => setView(item.value)} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold sm:px-4 ${view === item.value ? dark ? 'bg-slate-800 text-white' : 'bg-white text-slate-950 shadow-sm' : muted}`}>
+            <button key={item.value} type="button" aria-pressed={view === item.value} onClick={() => setView(item.value)} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold sm:px-4 ${view === item.value ? 'bg-slate-800 text-white' : muted}`}>
               <Icon name={item.icon} size={16} />{item.label}
             </button>)}
         </nav>
@@ -580,9 +583,9 @@ export default function App() {
       }} onClear={() => void handleClearLogs()} /> : <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className={`mb-2 text-sm font-bold tracking-[0.16em] uppercase ${dark ? 'text-emerald-300' : 'text-emerald-800'}`}>{dark ? '01 / Storskärm' : '02 / Analysvy'}</p>
-          <h1 className="text-[clamp(1.9rem,4vw,3.5rem)] leading-tight font-bold tracking-[-0.045em]">{dark ? 'T4 · Lägesöversikt' : 'Kamera & detektioner'}</h1>
-          <p className={`mt-2 text-base ${muted}`}>{dark ? 'Statistik, varningar och senaste händelser. Ingen kamerabild visas på storskärmen.' : 'Granska kamerabild, detektionsrutor och händelser.'}</p>
+          <p className="mb-2 text-sm font-bold tracking-[0.16em] uppercase text-emerald-300">{presentation ? '01 / Storskärm' : '02 / Analysvy'}</p>
+          <h1 className="text-[clamp(1.9rem,4vw,3.5rem)] leading-tight font-bold tracking-[-0.045em]">{presentation ? 'T4 · Lägesöversikt' : 'Kamera & detektioner'}</h1>
+          <p className={`mt-2 text-base ${muted}`}>{presentation ? 'Statistik, varningar och senaste händelser. Ingen kamerabild visas på storskärmen.' : 'Granska kamerabild, detektionsrutor och händelser.'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <p className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${panel} ${muted}`}><Icon name="pulse" size={16} /> {connected ? 'Server ansluten' : 'Ej ansluten'}</p>
@@ -590,13 +593,13 @@ export default function App() {
         </div>
       </div>
 
-      {!dark && <>
+      {view !== 'presentation' && <>
         {demo && <div role="group" aria-label="Bildkälla i analysvyn" className="flex flex-wrap gap-2">
           {([{ value: 'example', label: 'Exempel med detektionsrutor' }, { value: 'camera', label: 'Lokal livekamera' }, { value: 'jetson', label: 'Jetson-kamera' }] as const).map(source =>
             <button key={source.value} type="button" aria-pressed={analysisFeed === source.value} onClick={() => {
               setAnalysisFeed(source.value)
               if (source.value === 'jetson' && camera.stream) stopCamera()
-            }} className={`min-h-11 cursor-pointer rounded-lg border px-4 text-sm font-semibold ${analysisFeed === source.value ? 'border-emerald-800 bg-emerald-800 text-white' : 'border-slate-300 bg-white hover:bg-emerald-50'}`}>{source.label}</button>)}
+            }} className={`min-h-11 cursor-pointer rounded-lg border px-4 text-sm font-semibold ${analysisFeed === source.value ? 'border-emerald-400 bg-emerald-400 text-emerald-950' : 'border-slate-600 bg-[#132c21] text-slate-200 hover:bg-slate-800'}`}>{source.label}</button>)}
         </div>}
         {demo && analysisFeed === 'example' ? <DetectionExample onSimulate={simulate} canSimulate={cameraOn} announcement={announcement} /> :
           analysisFeed === 'jetson' ? <JetsonFeed url={jetsonUrl} /> :
@@ -606,91 +609,91 @@ export default function App() {
       {!demo ? <section className={`rounded-xl border p-5 ${panel}`} aria-labelledby="offline-heading">
         <h2 id="offline-heading" className="text-xl font-bold">Händelsevisning avstängd</h2>
         <p className={`mt-1 text-sm ${muted}`}>Slå på händelsevisningen i Adminläge för att visa logg, graf och räknare.</p>
-        <button type="button" onClick={() => setView('admin')} className={`mt-3 min-h-11 cursor-pointer rounded-lg border px-3 text-sm font-semibold ${dark ? 'border-slate-600 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>Öppna Adminläge</button>
+        <button type="button" onClick={() => setView('admin')} className="mt-3 min-h-11 cursor-pointer rounded-lg border border-slate-600 px-3 text-sm font-semibold hover:bg-slate-800">Öppna Adminläge</button>
       </section> : <>
       <section aria-label="Larm och varningar" className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 sm:px-5 ${
         serverAlert
-          ? dark ? 'border-red-500/80 bg-red-950/80 text-red-100' : 'border-red-400 bg-red-50 text-red-950'
+          ? 'border-red-500/80 bg-red-950/80 text-red-100'
           : showObjectWarning
-            ? dark ? 'border-amber-600/60 bg-[#2a211c] text-amber-100' : 'border-amber-300 bg-amber-50 text-amber-950'
+            ? 'border-amber-600/60 bg-[#2a211c] text-amber-100'
             : panel
       }`}>
         <div className="flex items-center gap-3">
           <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${
             serverAlert
-              ? dark ? 'bg-red-500/20 text-red-300' : 'bg-red-100 text-red-900'
+              ? 'bg-red-500/20 text-red-300'
               : showObjectWarning
-                ? dark ? 'bg-amber-400/15 text-amber-300' : 'bg-amber-100 text-amber-900'
-                : dark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'
+                ? 'bg-amber-400/15 text-amber-300'
+                : 'bg-slate-800 text-slate-200'
           }`}><Icon name={serverAlert || showObjectWarning ? 'warning' : 'list'} /></span>
           <div>
             <h2 className="font-bold sm:text-xl">
               {serverAlert
                 ? `LARM AKTIVT · ${countInRoom} ${countInRoom === 1 ? 'person' : 'personer'} i rummet`
-                : dark && !alarmOn
+                : presentation && !alarmOn
                   ? 'Larm avstängt'
                   : active.length
-                    ? `${dark ? 'Varning' : 'För granskning'} · ${active.length} objekthändelser`
+                    ? `${presentation ? 'Varning' : 'För granskning'} · ${active.length} objekthändelser`
                     : 'Inga aktiva larm'}
             </h2>
             <p className="mt-0.5 text-sm">
               {serverAlert
                 ? 'Larmet är påslaget och en person har detekterats. Stäng av larmet i Adminläge vid behov.'
-                : dark && !alarmOn
+                : presentation && !alarmOn
                   ? 'Händelser loggas fortfarande. Slå på larmet i Adminläge för att aktivera personvarning.'
                   : active.length
-                    ? dark ? `${active[0].title} · ${active[0].area} · ${clock.format(active[0].at)}` : 'Antalet gäller hela loggen, oavsett filter.'
+                    ? presentation ? `${active[0].title} · ${active[0].area} · ${clock.format(active[0].at)}` : 'Antalet gäller hela loggen, oavsett filter.'
                     : 'Allt ser lugnt ut. Inga händelser väntar på granskning.'}
             </p>
           </div>
         </div>
-        {!dark && active.length > 0 && <button type="button" aria-pressed={activeOnly} onClick={() => {
+        {view !== 'presentation' && active.length > 0 && <button type="button" aria-pressed={activeOnly} onClick={() => {
           if (!activeOnly) { setKind(''); setArea(''); setSpan(24) }
           setActiveOnly(!activeOnly)
-        }} className="min-h-11 cursor-pointer rounded-lg border border-amber-600 px-3 text-sm font-bold hover:bg-amber-100">{activeOnly ? 'Visa alla händelser' : 'Visa händelser för granskning'}</button>}
+        }} className="min-h-11 cursor-pointer rounded-lg border border-amber-600 px-3 text-sm font-bold text-amber-200 hover:bg-amber-900/40">{activeOnly ? 'Visa alla händelser' : 'Visa händelser för granskning'}</button>}
       </section>
 
-      {!dark && <div className="grid gap-3 sm:grid-cols-3">
+      {view !== 'presentation' && <div className="grid gap-3 sm:grid-cols-3">
         <label className="grid gap-1 text-sm font-semibold">Tidsperiod<select className={control} value={span} onChange={event => setSpan(Number(event.target.value))}><option value={24}>Senaste 24 timmarna</option><option value={12}>Senaste 12 timmarna</option></select></label>
         <label className="grid gap-1 text-sm font-semibold">Händelsetyp<select className={control} value={kind} onChange={event => setKind(event.target.value)}><option value="">Alla typer</option>{kinds.map(item => <option key={item}>{item}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-semibold">Enhet / Område<select className={control} value={area} onChange={event => setArea(event.target.value)}><option value="">Alla områden</option>{areaOptions.map(item => <option key={item}>{item}</option>)}</select></label>
       </div>}
 
-      <section aria-label="Räknare" className={`grid gap-3 sm:gap-4 ${dark ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
+      <section aria-label="Räknare" className={`grid gap-3 sm:gap-4 ${presentation ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
         {metrics.map((metric, index) => <article key={metric.label} className={`rounded-xl border p-4 sm:p-5 ${panel}`}>
           <div className="flex items-center justify-between gap-2">
             <h2 className={`text-base font-semibold ${muted}`}>{metric.label}</h2>
-            <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${dark ? 'bg-slate-800 text-emerald-200' : 'bg-emerald-50 text-emerald-800'}`}><Icon name={metric.icon} size={18} /></span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-800 text-emerald-200"><Icon name={metric.icon} size={18} /></span>
           </div>
-          <p className={`mt-2 font-bold tracking-[-0.055em] tabular-nums ${dark ? 'text-[clamp(2.8rem,5vw,5rem)] leading-none' : 'text-4xl'} ${dark && index === 3 ? 'text-amber-300' : ''}`}>{metric.value}</p>
+          <p className={`mt-2 font-bold tracking-[-0.055em] tabular-nums ${presentation ? 'text-[clamp(2.8rem,5vw,5rem)] leading-none' : 'text-4xl'} ${presentation && index === 3 ? 'text-amber-300' : ''}`}>{metric.value}</p>
           <p className={`mt-3 text-sm ${muted}`}>{metric.hint}</p>
         </article>)}
       </section>
 
-      <div className={`grid gap-4 ${dark ? 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : ''}`}>
+      <div className={`grid gap-4 ${presentation ? 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : ''}`}>
         <section className={`min-w-0 rounded-xl border p-4 sm:p-5 ${panel}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div><h2 className="text-xl font-bold tracking-tight">Händelser över tid</h2><p className={`mt-1 text-sm ${muted}`}>Senaste {dark ? 24 : span} timmarna</p></div>
+            <div><h2 className="text-xl font-bold tracking-tight">Händelser över tid</h2><p className={`mt-1 text-sm ${muted}`}>Senaste {presentation ? 24 : span} timmarna</p></div>
             <span className={`flex items-center gap-2 text-sm ${muted}`}><span aria-hidden="true" className="size-2.5 rounded-sm bg-emerald-500" />Händelser</span>
           </div>
-          <div className={muted}><Chart events={visible} now={now} span={dark ? 24 : span} dark={dark} /></div>
+          <div className={muted}><Chart events={visible} now={now} span={presentation ? 24 : span} /></div>
         </section>
 
         <section className={`min-w-0 rounded-xl border p-4 sm:p-5 ${panel}`}>
           <div className="flex items-start justify-between gap-3">
-            <div><h2 className="text-xl font-bold tracking-tight">{dark ? 'Senaste händelser' : 'Händelselogg'}</h2><p className={`mt-1 text-sm ${muted}`}>{dark ? 'De fyra senaste i loggen' : `${visible.length} händelser i aktuellt urval`}</p></div>
+            <div><h2 className="text-xl font-bold tracking-tight">{presentation ? 'Senaste händelser' : 'Händelselogg'}</h2><p className={`mt-1 text-sm ${muted}`}>{presentation ? 'De fyra senaste i loggen' : `${visible.length} händelser i aktuellt urval`}</p></div>
             <span className={muted}><Icon name="list" /></span>
           </div>
-          {!visible.length ? <p className={`mt-4 rounded-lg px-4 py-3 text-sm ${dark ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'}`}>{events.length ? 'Inga händelser matchar urvalet.' : 'Loggen är tom.'}</p> : dark ? <ul className={`mt-3 divide-y ${divider}`}>
+          {!visible.length ? <p className="mt-4 rounded-lg bg-slate-800 px-4 py-3 text-sm text-slate-200">{events.length ? 'Inga händelser matchar urvalet.' : 'Loggen är tom.'}</p> : presentation ? <ul className={`mt-3 divide-y ${divider}`}>
             {visible.slice(0, 4).map(event => <li key={event.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
               <time className={`text-sm font-medium tabular-nums ${muted}`} dateTime={new Date(event.at).toISOString()}>{clock.format(event.at)}</time>
               <div className="min-w-0 flex-1"><p className="text-base font-semibold">{event.title}</p><p className={`text-sm ${muted}`}>{event.area}</p></div>
               <StatusLabel status={event.status} dark />
             </li>)}
           </ul> : <table className="mt-4 w-full table-fixed text-left text-sm">
-            <thead className="border-b border-slate-200 text-slate-600"><tr><th className="w-[16%] py-2 pr-2">Tid</th><th className="w-[35%] py-2 pr-2">Händelse</th><th className="w-[23%] py-2 pr-2">Enhet / Område</th><th className="py-2">Status</th></tr></thead>
+            <thead className="border-b border-slate-700/80 text-slate-400"><tr><th className="w-[16%] py-2 pr-2">Tid</th><th className="w-[35%] py-2 pr-2">Händelse</th><th className="w-[23%] py-2 pr-2">Enhet / Område</th><th className="py-2">Status</th></tr></thead>
             <tbody className={`divide-y ${divider}`}>{visible.map(event => <tr key={event.id}>
-              <td className="py-2.5 pr-2 tabular-nums"><time dateTime={new Date(event.at).toISOString()}>{clock.format(event.at)}</time></td><td className="py-2.5 pr-2 font-semibold [overflow-wrap:anywhere]">{event.title}</td><td className={`py-2.5 pr-2 [overflow-wrap:anywhere] ${muted}`}>{event.area}</td><td className="py-2.5"><StatusLabel status={event.status} dark={false} /></td>
+              <td className="py-2.5 pr-2 tabular-nums"><time dateTime={new Date(event.at).toISOString()}>{clock.format(event.at)}</time></td><td className="py-2.5 pr-2 font-semibold [overflow-wrap:anywhere]">{event.title}</td><td className={`py-2.5 [overflow-wrap:anywhere] ${muted}`}>{event.area}</td><td className="py-2.5"><StatusLabel status={event.status} dark /></td>
             </tr>)}</tbody>
           </table>}
         </section>
