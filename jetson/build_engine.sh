@@ -11,7 +11,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-MODEL="${MODEL:-yolo11n}"
+MODEL="${MODEL:-yolo11s}"
 INPUT_SIZE="${INPUT_SIZE:-640}"
 VENV="${VENV:-/tmp/ai-guard-export-venv}"
 

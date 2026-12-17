@@ -22,7 +22,9 @@ import tensorrt as trt
 
 JETSON_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(JETSON_DIR, "models")
-DEFAULT_ENGINE = os.path.join(MODELS_DIR, "yolo11n_fp16.engine")
+# s over n: on the Orin Nano with a USB webcam the end-to-end fps is the same
+# (camera-bound) while recall is better; m costs ~8 e2e fps for little gain.
+DEFAULT_ENGINE = os.path.join(MODELS_DIR, "yolo11s_fp16.engine")
 
 # Classes from shared/message_schema.md (placeholders until the team decides).
 DEFAULT_CLASSES = ["person", "cell phone", "backpack"]
