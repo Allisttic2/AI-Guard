@@ -12,7 +12,8 @@ server over MQTT.
 | `detector.py`     | done   | `Detector` base class + `YoloDetector` (TensorRT engine)     |
 | `tracker.py`      | done   | Turns per-frame detections into appeared/disappeared events  |
 | `publisher.py`    | done   | MQTT publisher following `shared/message_schema.md`          |
-| `stream_server.py` | done  | MJPEG server: serves the analyzed feed to the dashboard      |
+| `stream_server.py` | done  | MJPEG server + `/classes` control API for the dashboard      |
+| `classes.py`      | done   | Runtime on/off switching of the detected object classes      |
 | `main.py`         | done   | Wires it all together, draws the analysis view and streams   |
 | `build_engine.sh` | done   | Downloads YOLO, exports ONNX, compiles the TensorRT engine   |
 | `test_*.py`       | done   | Unit tests; no camera, broker or model needed                |
@@ -57,6 +58,22 @@ over Tailscale, or point the dashboard's *Jetson-kamera* view at
 Note: if the dashboard is ever served over HTTPS, browsers block the plain
 HTTP stream as mixed content — serve the stream over HTTPS too (e.g. the
 same `tailscale serve` setup) in that case.
+
+## Toggling classes from the dashboard
+
+The detected classes (default: person, cell phone, backpack, handbag,
+suitcase, laptop, bottle) can be switched on/off at runtime. The stream
+server exposes a small JSON API on the same port:
+
+```
+GET  /classes              -> {"all": [...], "enabled": [...]}
+POST /classes              -> body {"enabled": ["person", ...]} switches them
+```
+
+The dashboard's Adminläge has a toggle for each class and uses exactly this
+API (directly from the browser, no server in between). Disabling a class
+stops new detections; objects already being tracked publish their last
+"disappeared" event after the normal grace period.
 
 ## Rules
 

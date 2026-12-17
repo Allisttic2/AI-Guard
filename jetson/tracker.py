@@ -60,7 +60,9 @@ class EventTracker:
         iou_threshold: float = DEFAULT_IOU_THRESHOLD,
         grace_frames: int = DEFAULT_GRACE_FRAMES,
     ):
-        self.classes = list(classes)
+        # Keep the caller's list object so runtime toggling (ClassControl) is
+        # reflected in counts() without rebuilding the tracker.
+        self.classes = classes
         self.iou_threshold = iou_threshold
         self.grace_frames = grace_frames
         self._tracks: list[_Track] = []

@@ -8,6 +8,7 @@ Run from the repo root:  python -m unittest discover -s jetson -v
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import unittest
@@ -17,6 +18,7 @@ import urllib.request
 JETSON_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, JETSON_DIR)
 
+import classes  # noqa: E402
 import stream_server  # noqa: E402
 
 # A minimal 1x1 JPEG, enough to prove bytes travel end to end.
@@ -70,6 +72,61 @@ class StreamServerTests(unittest.TestCase):
             self.assertEqual(exc.code, 404)
         else:
             self.fail("expected a 404 for an unknown path")
+
+
+class ClassControlEndpointTests(unittest.TestCase):
+    def setUp(self):
+        self.control = classes.ClassControl(["person", "cell phone", "bottle"])
+        self.server = stream_server.StreamServer(port=_free_port(), class_control=self.control)
+        self.server.start()
+        self.base = f"http://127.0.0.1:{self.server.port}"
+
+    def tearDown(self):
+        self.server.stop()
+
+    def _get(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=5) as response:
+            return json.loads(response.read())
+
+    def _post(self, path, payload):
+        request = urllib.request.Request(
+            self.base + path,
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return response.status, json.loads(response.read())
+
+    def test_get_classes_returns_state(self):
+        state = self._get("/classes")
+        self.assertEqual(state["all"], ["person", "cell phone", "bottle"])
+        self.assertEqual(state["enabled"], ["person", "cell phone", "bottle"])
+
+    def test_post_classes_switches_detection(self):
+        status, state = self._post("/classes", {"enabled": ["bottle"]})
+        self.assertEqual(status, 200)
+        self.assertEqual(state["enabled"], ["bottle"])
+        self.assertEqual(self.control.active, ["bottle"])
+
+    def test_post_classes_rejects_unknown(self):
+        request = urllib.request.Request(
+            self.base + "/classes",
+            data=json.dumps({"enabled": ["spaceship"]}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            urllib.request.urlopen(request, timeout=5)
+        except urllib.error.HTTPError as exc:
+            self.assertEqual(exc.code, 400)
+        else:
+            self.fail("expected a 400 for an unknown class")
+        self.assertEqual(self.control.active, ["person", "cell phone", "bottle"])
+
+    def test_responses_allow_cors(self):
+        with urllib.request.urlopen(self.base + "/classes", timeout=5) as response:
+            self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")
 
 
 def _free_port() -> int:

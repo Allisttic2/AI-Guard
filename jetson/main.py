@@ -30,6 +30,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import camera  # noqa: E402
+import classes  # noqa: E402
 import detector  # noqa: E402
 import publisher  # noqa: E402
 import stream_server  # noqa: E402
@@ -43,6 +44,10 @@ BOX_COLORS = {
     "person": (0, 200, 0),
     "cell phone": (0, 200, 200),
     "backpack": (200, 100, 0),
+    "handbag": (180, 105, 255),
+    "suitcase": (0, 165, 255),
+    "laptop": (200, 0, 160),
+    "bottle": (255, 255, 0),
 }
 FALLBACK_COLOR = (160, 160, 160)
 WINDOW_NAME = "AI-Guard"
@@ -125,7 +130,7 @@ def _open_source(args) -> camera.CameraSource:
     return camera.CameraSource("auto")
 
 
-def _draw(frame, detections, counts, args, fps) -> np.ndarray:
+def _draw(frame, detections, counts, args, fps, active_classes) -> np.ndarray:
     annotated = frame.copy()
     for det in detections:
         color = BOX_COLORS.get(det.class_name, FALLBACK_COLOR)
@@ -138,7 +143,7 @@ def _draw(frame, detections, counts, args, fps) -> np.ndarray:
         cv2.putText(annotated, label, (x1 + 3, ty - 2),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
 
-    summary = "  ".join(f"{name}: {counts.get(name, 0)}" for name in args.classes)
+    summary = "  ".join(f"{name}: {counts.get(name, 0)}" for name in active_classes)
     bar = f"{args.device} | {summary} | {fps:4.1f} fps | broker {args.host}:{args.port}"
     cv2.rectangle(annotated, (0, 0), (annotated.shape[1], 28), (0, 0, 0), -1)
     cv2.putText(annotated, bar, (8, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
@@ -156,9 +161,13 @@ def main(argv=None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
+    # One mutable class list shared by detector, tracker, overlay and the
+    # dashboard's /classes control endpoint.
+    control = classes.ClassControl(args.classes)
+
     try:
         det = detector.YoloDetector(
-            engine_path=args.engine, classes=args.classes, conf_threshold=args.conf
+            engine_path=args.engine, classes=control.active, conf_threshold=args.conf
         )
     except (FileNotFoundError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -185,7 +194,7 @@ def main(argv=None) -> int:
         print(f"broker:   {args.host}:{args.port}  device={args.device}")
 
     pub = publisher.Publisher(sink, args.device)
-    trk = tracker.EventTracker(args.classes, grace_frames=args.grace_frames)
+    trk = tracker.EventTracker(control.active, grace_frames=args.grace_frames)
 
     show_view = False
     if not args.no_view:
@@ -202,7 +211,7 @@ def main(argv=None) -> int:
 
     streamer = None
     if not args.no_stream:
-        streamer = stream_server.StreamServer(args.stream_port)
+        streamer = stream_server.StreamServer(args.stream_port, class_control=control)
         try:
             streamer.start()
         except OSError as exc:
@@ -249,7 +258,8 @@ def main(argv=None) -> int:
                 last_status = now
 
             if show_view or save_dir or streamer is not None:
-                annotated = _draw(frame, detections, trk.counts(), args, fps_ema)
+                annotated = _draw(frame, detections, trk.counts(), args, fps_ema,
+                                  control.active)
                 if streamer is not None and now >= next_stream:
                     ok, jpeg = cv2.imencode(".jpg", annotated,
                                             [cv2.IMWRITE_JPEG_QUALITY, 80])

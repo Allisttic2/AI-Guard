@@ -259,7 +259,7 @@ function DetectionExample({ onSimulate, canSimulate, announcement }: { onSimulat
   </section>
 }
 
-function AdminPanel({ cameraOn, camera, devices, deviceId, onDevice, jetsonUrl, onJetsonUrl, demo, onDemo, alarmOn, onAlarm, total, onStart, onToggle, onClear }: { cameraOn: boolean; camera: Camera; devices: MediaDeviceInfo[]; deviceId: string; onDevice: (id: string) => void; jetsonUrl: string; onJetsonUrl: (url: string) => void; demo: boolean; onDemo: () => void; alarmOn: boolean; onAlarm: () => void; total: number; onStart: () => void; onToggle: () => void; onClear: () => void }) {
+function AdminPanel({ cameraOn, camera, devices, deviceId, onDevice, jetsonUrl, onJetsonUrl, classState, classError, onToggleClass, demo, onDemo, alarmOn, onAlarm, total, onStart, onToggle, onClear }: { cameraOn: boolean; camera: Camera; devices: MediaDeviceInfo[]; deviceId: string; onDevice: (id: string) => void; jetsonUrl: string; onJetsonUrl: (url: string) => void; classState: { all: string[]; enabled: string[] } | null; classError: string; onToggleClass: (name: string) => void; demo: boolean; onDemo: () => void; alarmOn: boolean; onAlarm: () => void; total: number; onStart: () => void; onToggle: () => void; onClear: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const logHeading = useRef<HTMLHeadingElement>(null)
   const [cleared, setCleared] = useState(false)
@@ -307,6 +307,26 @@ function AdminPanel({ cameraOn, camera, devices, deviceId, onDevice, jetsonUrl, 
         </div>
       </section>
     </div>
+
+    <section className="rounded-xl border border-slate-700/80 bg-[#132c21] p-5 sm:p-6" aria-labelledby="classes-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="classes-heading" className="text-xl font-bold tracking-tight">Detektionsklasser</h2>
+          <p className="mt-1 text-sm text-slate-400">Välj vad Jetsonens kamera ska leta efter. Ändringen gäller direkt på Nano:n; avstängda objekt får ett sista "disappeared"-händelse när de försvinner.</p>
+        </div>
+        <span role="status" className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-sm font-semibold ${classError ? 'bg-red-500/15 text-red-300' : classState ? 'bg-emerald-400/15 text-emerald-200' : 'bg-slate-800 text-slate-200'}`}><span aria-hidden="true" className="size-2 rounded-full bg-current" />{classError ? 'Jetson ej nåbar' : classState ? `${classState.enabled.length} av ${classState.all.length} aktiva` : 'Hämtar klasser...'}
+        </span>
+      </div>
+      {classError && <p role="alert" className="mt-3 text-sm font-medium text-amber-200">{classError}</p>}
+      {classState && <div className="mt-4 flex flex-wrap gap-2">
+        {classState.all.map(name => {
+          const on = classState.enabled.includes(name)
+          return <button key={name} type="button" role="switch" aria-checked={on} aria-label={`Detektera ${name}`} onClick={() => onToggleClass(name)} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${on ? 'border-emerald-400 bg-emerald-400/15 text-emerald-100' : 'border-slate-600 text-slate-400 hover:bg-slate-800'}`}>
+            <span aria-hidden="true" className={`flex h-5 w-9 items-center rounded-full p-0.5 ${on ? 'justify-end bg-emerald-400' : 'bg-slate-600'}`}><span className="size-4 rounded-full bg-white" /></span>{name}
+          </button>
+        })}
+      </div>}
+    </section>
 
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-700/80 bg-[#132c21] p-5 sm:p-6" aria-labelledby="alarm-heading">
       <div><h2 id="alarm-heading" className="text-xl font-bold tracking-tight">Larm på storskärmen</h2>
@@ -378,6 +398,43 @@ export default function App() {
   function updateJetsonUrl(url: string) {
     setJetsonUrl(url)
     window.localStorage.setItem(JETSON_URL_KEY, url)
+  }
+
+  // Klasskontroll: dashboarden pratar direkt med Nano:ns /classes-ändepunkt.
+  const jetsonBase = jetsonUrl.replace(/\/stream\/?$/, '')
+  const [classState, setClassState] = useState<{ all: string[]; enabled: string[] } | null>(null)
+  const [classError, setClassError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setClassState(null)
+    fetch(jetsonBase + '/classes')
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((data: { all: string[]; enabled: string[] }) => {
+        if (active) { setClassState(data); setClassError('') }
+      })
+      .catch(() => {
+        if (active) { setClassState(null); setClassError('Kunde inte nå Jetson. Kontrollera att main.py körs och att adressen är rätt (Adminläge).') }
+      })
+    return () => { active = false }
+  }, [jetsonBase])
+
+  async function toggleClass(name: string) {
+    if (!classState) return
+    const willEnable = !classState.enabled.includes(name)
+    const next = classState.all.filter(c => (c === name ? willEnable : classState.enabled.includes(c)))
+    try {
+      const res = await fetch(jetsonBase + '/classes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: next }),
+      })
+      if (!res.ok) throw new Error(String(res.status))
+      setClassState(await res.json())
+      setClassError('')
+    } catch {
+      setClassError('Kunde inte ändra klasser på Jetson.')
+    }
   }
 
   function stopCamera() {
@@ -572,7 +629,7 @@ export default function App() {
     </header>
 
     <main className="mx-auto max-w-[1600px] space-y-5 px-4 py-7 sm:px-8 sm:py-9 lg:px-10">
-      {view === 'admin' ? <AdminPanel cameraOn={cameraOn} camera={camera} devices={devices} deviceId={deviceId} jetsonUrl={jetsonUrl} onJetsonUrl={updateJetsonUrl} onDevice={id => {
+      {view === 'admin' ? <AdminPanel cameraOn={cameraOn} camera={camera} devices={devices} deviceId={deviceId} jetsonUrl={jetsonUrl} onJetsonUrl={updateJetsonUrl} classState={classState} classError={classError} onToggleClass={name => void toggleClass(name)} onDevice={id => {
         setDeviceId(id)
         if (cameraOn && camera.stream) void startCamera(id)
         else setCamera(idleCamera)

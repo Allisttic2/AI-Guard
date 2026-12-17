@@ -5,6 +5,11 @@ bar); this module JPEG-encodes that frame at a modest rate and serves it as a
 multipart MJPEG stream, so the dashboard can show the *analyzed* feed instead
 of the browser's local webcam.
 
+It also exposes a small JSON control API when a class control is attached:
+    GET  /classes  -> {"all": [...], "enabled": [...]}
+    POST /classes  -> body {"enabled": [...]} switches the detected classes
+The dashboard uses it to toggle detection per class from the browser.
+
 Only the standard library is used (no OpenCV here): main.py passes finished
 JPEG bytes to update(). Runs on port 8080 by default; reachable tailnet-wide
 as http://<jetson>:8080/ (see jetson/README.md).
@@ -12,6 +17,7 @@ as http://<jetson>:8080/ (see jetson/README.md).
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,10 +35,15 @@ display:grid;place-items:center;min-height:100vh}img{max-width:100%;display:bloc
 
 
 class StreamServer:
-    """Serves the newest JPEG via update(); callers never block on clients."""
+    """Serves the newest JPEG via update(); callers never block on clients.
 
-    def __init__(self, port: int = 8080):
+    `class_control` is optional: anything with state()/apply(enabled) (see
+    classes.ClassControl) enables the /classes endpoints.
+    """
+
+    def __init__(self, port: int = 8080, class_control=None):
         self.port = port
+        self._class_control = class_control
         self._lock = threading.Lock()
         self._frame: bytes | None = None
         self._version = 0
@@ -56,21 +67,64 @@ class StreamServer:
             def log_message(self, fmt, *args):  # keep the pipeline log clean
                 pass
 
+            def _cors(self):
+                # The dashboard runs on another host (te4) and talks to the
+                # nano directly over tailscale; it is a trusted tailnet, so a
+                # wildcard origin is fine here.
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+            def _json(self, status: int, payload: dict):
+                body = json.dumps(payload).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self._cors()
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_OPTIONS(self):
+                self.send_response(204)
+                self._cors()
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
             def do_GET(self):
                 if self.path == "/stream":
                     server._handle_stream(self)
+                elif self.path == "/classes" and server._class_control is not None:
+                    self._json(200, server._class_control.state())
                 elif self.path in ("/", "/index.html"):
                     body = INDEX_PAGE.encode()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self._cors()
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
                 else:
                     self.send_error(404)
 
+            def do_POST(self):
+                if self.path != "/classes" or server._class_control is None:
+                    self.send_error(404)
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", 0))
+                    data = json.loads(self.rfile.read(length) or b"{}")
+                    enabled = data["enabled"]
+                    if not isinstance(enabled, list) or not all(isinstance(c, str) for c in enabled):
+                        raise ValueError('send JSON {"enabled": ["person", ...]}')
+                    server._class_control.apply(enabled)
+                except (ValueError, TypeError, KeyError) as exc:
+                    self._json(400, {"error": str(exc)})
+                    return
+                self._json(200, server._class_control.state())
+
         self._httpd = ThreadingHTTPServer(("0.0.0.0", self.port), Handler)
         self._httpd.daemon_threads = True
+        # One handler per connection; the MJPEG loop holds its thread open.
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
 

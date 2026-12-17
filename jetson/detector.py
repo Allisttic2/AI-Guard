@@ -26,8 +26,10 @@ MODELS_DIR = os.path.join(JETSON_DIR, "models")
 # (camera-bound) while recall is better; m costs ~8 e2e fps for little gain.
 DEFAULT_ENGINE = os.path.join(MODELS_DIR, "yolo11s_fp16.engine")
 
-# Classes from shared/message_schema.md (placeholders until the team decides).
-DEFAULT_CLASSES = ["person", "cell phone", "backpack"]
+# Classes from shared/message_schema.md (placeholders until the team decides),
+# plus the bag/electronics classes that proved useful for entrance cameras.
+# The dashboard can switch any of them on/off at runtime (classes.ClassControl).
+DEFAULT_CLASSES = ["person", "cell phone", "backpack", "handbag", "suitcase", "laptop", "bottle"]
 
 # Fallback COCO id -> name for the target classes. Verified against
 # ultralytics' model.names when the engine was built (see build_engine.sh).
@@ -170,7 +172,9 @@ class YoloDetector(Detector):
                 "Build one with:  jetson/build_engine.sh   (downloads the pretrained\n"
                 "model, exports ONNX and compiles the engine with trtexec)"
             )
-        self.classes = list(classes) if classes else list(DEFAULT_CLASSES)
+        # Keep the caller's list object so runtime toggling (ClassControl) is
+        # visible here without rebuilding the detector.
+        self.classes = classes if classes is not None else list(DEFAULT_CLASSES)
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
         self.input_size = input_size
