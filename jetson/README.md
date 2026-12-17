@@ -12,7 +12,8 @@ server over MQTT.
 | `detector.py`     | done   | `Detector` base class + `YoloDetector` (TensorRT engine)     |
 | `tracker.py`      | done   | Turns per-frame detections into appeared/disappeared events  |
 | `publisher.py`    | done   | MQTT publisher following `shared/message_schema.md`          |
-| `main.py`         | done   | Wires it all together and draws the analysis view            |
+| `stream_server.py` | done  | MJPEG server: serves the analyzed feed to the dashboard      |
+| `main.py`         | done   | Wires it all together, draws the analysis view and streams   |
 | `build_engine.sh` | done   | Downloads YOLO, exports ONNX, compiles the TensorRT engine   |
 | `test_*.py`       | done   | Unit tests; no camera, broker or model needed                |
 
@@ -44,6 +45,18 @@ device name `jetson-1`, classes person / cell phone / backpack. Override with
 `--host`, `--device` and `--classes`. The analysis view opens on the Jetson's
 own monitor; with no display it keeps running headless (`--save-frames DIR`
 writes annotated JPEGs so the output can be inspected).
+
+## MJPEG stream for the dashboard
+
+While `main.py` runs it also serves the analyzed feed (bounding boxes +
+status bar) as MJPEG on port 8080: open `http://<jetson>:8080/` in a browser
+over Tailscale, or point the dashboard's *Jetson-kamera* view at
+`http://<jetson>:8080/stream` (the dashboard defaults to
+`http://100.112.167.53:8080/stream`, editable in Adminläge). Tune with
+`--stream-port`, `--stream-fps` (default 10) or disable with `--no-stream`.
+Note: if the dashboard is ever served over HTTPS, browsers block the plain
+HTTP stream as mixed content — serve the stream over HTTPS too (e.g. the
+same `tailscale serve` setup) in that case.
 
 ## Rules
 

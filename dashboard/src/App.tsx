@@ -6,6 +6,12 @@ const API_STATUS = '/api/status'
 const API_ALARM = '/api/alarm'
 const API_CLEAR = '/api/clear'
 
+// --- JETSON-STRÖM ---
+// MJPEG-flödet som jetson/main.py serverar (stream_server.py). Default är
+// Nano:n över Tailscale; adressen går att byta i Adminläge och sparas lokalt.
+const DEFAULT_JETSON_STREAM = 'http://100.112.167.53:8080/stream'
+const JETSON_URL_KEY = 'jetsonStreamUrl'
+
 const paths = {
   face: 'M8 3H5a2 2 0 0 0-2 2v3 M16 3h3a2 2 0 0 1 2 2v3 M21 16v3a2 2 0 0 1-2 2h-3 M8 21H5a2 2 0 0 1-2-2v-3 M8 9h.01 M16 9h.01 M9 14a4 4 0 0 0 6 0',
   screen: 'M3 4h18v13H3z M8 21h8 M12 17v4',
@@ -183,6 +189,31 @@ function CameraPreview({ enabled, camera, onStart, onStop }: { enabled: boolean;
   </section>
 }
 
+function JetsonFeed({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  return <section aria-labelledby="jetson-heading" className="grid overflow-hidden rounded-xl border border-emerald-800/70 bg-[#122c20] lg:grid-cols-[minmax(15rem,2fr)_minmax(0,3fr)]">
+    <div className="flex flex-col items-start justify-center gap-3 p-5 sm:p-7">
+      <p role="status" className="flex items-center gap-2 rounded-full border border-slate-700 bg-[#10251c] px-2.5 py-1 text-xs font-bold tracking-wider text-emerald-200 uppercase">
+        <span aria-hidden="true" className={`size-2 rounded-full ${failed ? 'bg-amber-300' : 'bg-emerald-300'}`} />
+        {failed ? 'Kamerafel' : 'Live'}
+      </p>
+      <h2 id="jetson-heading" className="text-2xl font-bold tracking-tight sm:text-3xl">Livebild från Jetson</h2>
+      <p className="max-w-full text-sm font-semibold text-emerald-200 [overflow-wrap:anywhere]">{url}</p>
+      <p className="max-w-sm text-sm leading-relaxed text-slate-300">Analysen körs på Jetson Nano:en. Bilden kommer direkt från kameran dit med detektionsrutor.</p>
+      {failed && <>
+        <p role="alert" className="text-sm font-medium text-amber-200">Kan inte nå Jetson-strömmen. Kontrollera att main.py körs på Nano:n och att port 8080 är öppen över Tailscale. Adressen ändras i Adminläge.</p>
+        <button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1) }} className="mt-1 flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-emerald-300 px-4 text-sm font-bold text-emerald-950 hover:bg-emerald-200"><Icon name="camera" size={18} />Försök igen</button>
+      </>}
+    </div>
+    <div className="relative flex min-h-52 items-center justify-center border-t border-emerald-800/70 bg-[#091b12] bg-[radial-gradient(circle_at_center,#234734_1px,transparent_1px)] bg-size-[19px_19px] lg:min-h-64 lg:border-t-0 lg:border-l">
+      {failed ? <div className="mx-4 flex flex-col items-center gap-3 rounded-xl border border-slate-700 bg-[#0c2318] px-5 py-4 text-center text-sm text-slate-200"><span className="text-emerald-300"><Icon name="camera" size={26} /></span>Ingen Jetson-bild</div> :
+        <img key={attempt} src={url} alt="Livebild med detektionsrutor från Jetson" onLoad={() => setFailed(false)} onError={() => setFailed(true)} className="aspect-video max-h-[55vh] w-full bg-[#091b12] object-contain" />}
+      {!failed && <p className="absolute inset-x-4 top-4 w-fit rounded-lg bg-slate-950 px-3 py-2 text-sm font-semibold text-emerald-100">Jetson-analysis · detektionsrutor ingår</p>}
+    </div>
+  </section>
+}
+
 const detections = [
   { label: 'Känd person', detail: 'Person · exempeldetektion', box: [37, 48, 125, 175], color: '#6ee7b7' },
   { label: 'Tummen upp', detail: 'Gest · exempeldetektion', box: [187, 83, 92, 106], color: '#a3e635' },
@@ -227,7 +258,7 @@ function DetectionExample({ onSimulate, canSimulate, announcement }: { onSimulat
   </section>
 }
 
-function AdminPanel({ cameraOn, camera, devices, deviceId, onDevice, demo, onDemo, alarmOn, onAlarm, total, onStart, onToggle, onClear }: { cameraOn: boolean; camera: Camera; devices: MediaDeviceInfo[]; deviceId: string; onDevice: (id: string) => void; demo: boolean; onDemo: () => void; alarmOn: boolean; onAlarm: () => void; total: number; onStart: () => void; onToggle: () => void; onClear: () => void }) {
+function AdminPanel({ cameraOn, camera, devices, deviceId, onDevice, jetsonUrl, onJetsonUrl, demo, onDemo, alarmOn, onAlarm, total, onStart, onToggle, onClear }: { cameraOn: boolean; camera: Camera; devices: MediaDeviceInfo[]; deviceId: string; onDevice: (id: string) => void; jetsonUrl: string; onJetsonUrl: (url: string) => void; demo: boolean; onDemo: () => void; alarmOn: boolean; onAlarm: () => void; total: number; onStart: () => void; onToggle: () => void; onClear: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const logHeading = useRef<HTMLHeadingElement>(null)
   const [cleared, setCleared] = useState(false)
@@ -250,6 +281,10 @@ function AdminPanel({ cameraOn, camera, devices, deviceId, onDevice, demo, onDem
             {devices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Kamera ${index + 1}`}</option>)}
           </select>
           <span className="font-normal text-slate-600">Tillåt kameraåtkomst för att se tillgängliga kameror. Om livebilden är igång byts källan direkt.</span>
+        </label>
+        <label className="mb-4 grid gap-1 text-sm font-semibold">Jetson-ströme (MJPEG)
+          <input type="url" value={jetsonUrl} onChange={event => onJetsonUrl(event.target.value)} placeholder={DEFAULT_JETSON_STREAM} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium" />
+          <span className="font-normal text-slate-600">Adressen till Jetsonens flöde, t.ex. http://nano-desktop:8080/stream. Sparas i den här webbläsaren.</span>
         </label>
         {camera.error && <p role="alert" className="mb-4 text-sm font-medium text-amber-900">{camera.error}</p>}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
@@ -311,7 +346,8 @@ export default function App() {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const [deviceId, setDeviceId] = useState('')
   const [demo, setDemo] = useState(true)
-  const [analysisFeed, setAnalysisFeed] = useState<'example' | 'camera'>('example')
+  const [analysisFeed, setAnalysisFeed] = useState<'example' | 'camera' | 'jetson'>('example')
+  const [jetsonUrl, setJetsonUrl] = useState(() => window.localStorage.getItem(JETSON_URL_KEY) || DEFAULT_JETSON_STREAM)
   const [alarmOn, setAlarmOn] = useState(false)
   const [serverAlert, setServerAlert] = useState(false)
   const [connected, setConnected] = useState(false)
@@ -337,6 +373,11 @@ export default function App() {
       streamRef.current = null
     }
   }, [])
+
+  function updateJetsonUrl(url: string) {
+    setJetsonUrl(url)
+    window.localStorage.setItem(JETSON_URL_KEY, url)
+  }
 
   function stopCamera() {
     requestVersion.current += 1
@@ -528,7 +569,7 @@ export default function App() {
     </header>
 
     <main className="mx-auto max-w-[1600px] space-y-5 px-4 py-7 sm:px-8 sm:py-9 lg:px-10">
-      {view === 'admin' ? <AdminPanel cameraOn={cameraOn} camera={camera} devices={devices} deviceId={deviceId} onDevice={id => {
+      {view === 'admin' ? <AdminPanel cameraOn={cameraOn} camera={camera} devices={devices} deviceId={deviceId} jetsonUrl={jetsonUrl} onJetsonUrl={updateJetsonUrl} onDevice={id => {
         setDeviceId(id)
         if (cameraOn && camera.stream) void startCamera(id)
         else setCamera(idleCamera)
@@ -551,10 +592,14 @@ export default function App() {
 
       {!dark && <>
         {demo && <div role="group" aria-label="Bildkälla i analysvyn" className="flex flex-wrap gap-2">
-          {([{ value: 'example', label: 'Exempel med detektionsrutor' }, { value: 'camera', label: 'Lokal livekamera' }] as const).map(source =>
-            <button key={source.value} type="button" aria-pressed={analysisFeed === source.value} onClick={() => setAnalysisFeed(source.value)} className={`min-h-11 cursor-pointer rounded-lg border px-4 text-sm font-semibold ${analysisFeed === source.value ? 'border-emerald-800 bg-emerald-800 text-white' : 'border-slate-300 bg-white hover:bg-emerald-50'}`}>{source.label}</button>)}
+          {([{ value: 'example', label: 'Exempel med detektionsrutor' }, { value: 'camera', label: 'Lokal livekamera' }, { value: 'jetson', label: 'Jetson-kamera' }] as const).map(source =>
+            <button key={source.value} type="button" aria-pressed={analysisFeed === source.value} onClick={() => {
+              setAnalysisFeed(source.value)
+              if (source.value === 'jetson' && camera.stream) stopCamera()
+            }} className={`min-h-11 cursor-pointer rounded-lg border px-4 text-sm font-semibold ${analysisFeed === source.value ? 'border-emerald-800 bg-emerald-800 text-white' : 'border-slate-300 bg-white hover:bg-emerald-50'}`}>{source.label}</button>)}
         </div>}
         {demo && analysisFeed === 'example' ? <DetectionExample onSimulate={simulate} canSimulate={cameraOn} announcement={announcement} /> :
+          analysisFeed === 'jetson' ? <JetsonFeed url={jetsonUrl} /> :
           <div className="text-slate-50"><CameraPreview enabled={cameraOn} camera={camera} onStart={() => void startCamera()} onStop={stopCamera} /></div>}
       </>}
 

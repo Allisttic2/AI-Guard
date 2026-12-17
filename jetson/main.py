@@ -1,7 +1,8 @@
 """Wires the Jetson side together: camera -> detector -> tracker -> MQTT.
 
 Also draws the analysis view (live feed with bounding boxes) when a display
-is available.
+is available, and serves the same analyzed feed as an MJPEG stream (port
+8080 by default) so the dashboard can show it tailnet-wide.
 
 Examples:
     python jetson/main.py                            # USB camera, publish to the server
@@ -31,6 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import camera  # noqa: E402
 import detector  # noqa: E402
 import publisher  # noqa: E402
+import stream_server  # noqa: E402
 import tracker  # noqa: E402
 
 # The team server (te4) over Tailscale; the Mosquitto broker listens on 1883.
@@ -98,6 +100,14 @@ def parse_args(argv=None) -> argparse.Namespace:
                       help="write annotated frames as JPEGs to DIR")
     view.add_argument("--save-every", type=int, default=15,
                       help="write every Nth frame (default: %(default)s)")
+
+    stream = p.add_argument_group("mjpeg stream")
+    stream.add_argument("--no-stream", action="store_true",
+                        help="do not serve the analyzed feed over HTTP")
+    stream.add_argument("--stream-port", type=int, default=8080,
+                        help="port for the MJPEG stream (default: %(default)s)")
+    stream.add_argument("--stream-fps", type=float, default=10.0,
+                        help="frames per second of the stream (default: %(default)s)")
 
     p.add_argument("--status-interval", type=float, default=1.0,
                    help="seconds between status messages (default: %(default)s)")
@@ -190,6 +200,19 @@ def main(argv=None) -> int:
             print("warning: no display found; continuing without the analysis view "
                   "(use --save-frames to inspect the output)", file=sys.stderr)
 
+    streamer = None
+    if not args.no_stream:
+        streamer = stream_server.StreamServer(args.stream_port)
+        try:
+            streamer.start()
+        except OSError as exc:
+            print(f"warning: cannot bind the stream port {args.stream_port}: {exc}; "
+                  "continuing without the stream", file=sys.stderr)
+            streamer = None
+    if streamer is not None:
+        print(f"stream:   the analyzed feed is served on port {args.stream_port} "
+              f"(http://<this-host>:{args.stream_port}/)")
+
     save_dir = None
     if args.save_frames:
         save_dir = args.save_frames
@@ -201,6 +224,7 @@ def main(argv=None) -> int:
     fps_ema = 0.0
     prev_loop = start
     frame_no = 0
+    next_stream = start  # first stream frame goes out immediately
     try:
         while True:
             frame = source.read()
@@ -224,8 +248,14 @@ def main(argv=None) -> int:
                 pub.publish_status(trk.counts())
                 last_status = now
 
-            if show_view or save_dir:
+            if show_view or save_dir or streamer is not None:
                 annotated = _draw(frame, detections, trk.counts(), args, fps_ema)
+                if streamer is not None and now >= next_stream:
+                    ok, jpeg = cv2.imencode(".jpg", annotated,
+                                            [cv2.IMWRITE_JPEG_QUALITY, 80])
+                    if ok:
+                        streamer.update(jpeg.tobytes())
+                    next_stream = now + 1.0 / args.stream_fps
                 if show_view:
                     cv2.imshow(WINDOW_NAME, annotated)
                     key = cv2.waitKey(1) & 0xFF
@@ -245,6 +275,8 @@ def main(argv=None) -> int:
         pub.close()
         det.close()
         source.release()
+        if streamer is not None:
+            streamer.stop()
         if show_view:
             cv2.destroyAllWindows()
 
