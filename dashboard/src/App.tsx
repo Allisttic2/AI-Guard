@@ -198,7 +198,7 @@ function JetsonFeed({ url }: { url: string }) {
         <span aria-hidden="true" className={`size-2 rounded-full ${failed ? 'bg-amber-300' : 'bg-emerald-300'}`} />
         {failed ? 'Kamerafel' : 'Live'}
       </p>
-      <h2 id="jetson-heading" className="text-2xl font-bold tracking-tight sm:text-3xl">Livebild från Jetson</h2>
+      <h2 id="jetson-heading" className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Livebild från Jetson</h2>
       <p className="max-w-full text-sm font-semibold text-emerald-200 [overflow-wrap:anywhere]">{url}</p>
       <p className="max-w-sm text-sm leading-relaxed text-slate-300">Analysen körs på Jetson Nano:en. Bilden kommer direkt från kameran dit med detektionsrutor.</p>
       {failed && <>
